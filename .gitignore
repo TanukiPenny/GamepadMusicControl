@@ -4,19 +4,8 @@
 *.binlog
 
 ## Rider / JetBrains
-# Rider writes its own .gitignore inside .idea for the volatile files. These are belt-and-braces,
-# and deliberately do NOT exclude .idea wholesale: runConfigurations/ is shared on purpose.
-.idea/**/workspace.xml
-.idea/**/tasks.xml
-.idea/**/usage.statistics.xml
-.idea/**/shelf/
-.idea/**/contentModel.xml
-.idea/**/modules.xml
-.idea/**/projectSettingsUpdater.xml
-.idea/**/*.iml
-.idea/**/dataSources/
-.idea/**/dataSources.local.xml
-.idea/**/httpRequests/
+# Whole directory, run configurations included. They stay on disk and keep working locally.
+.idea/
 
 ## Claude Code
 .claude/

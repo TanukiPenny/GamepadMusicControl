@@ -29,13 +29,12 @@
         <Using Remove="System.Drawing"/>
     </ItemGroup>
 
-    <!-- Legacy UWP tile art; kept on disk but not part of the build. -->
+    <!--
+      The icon is both the exe's ApplicationIcon and an embedded resource, so the tray can pick its
+      own best-matching size out of the multi-resolution file at runtime.
+    -->
     <ItemGroup>
-        <None Remove="Assets\**"/>
-    </ItemGroup>
-
-    <!-- Same icon again as a resource, so the tray can pick its own best-matching size. -->
-    <ItemGroup>
+        <None Remove="Assets\app.ico"/>
         <Resource Include="Assets\app.ico"/>
     </ItemGroup>
 
