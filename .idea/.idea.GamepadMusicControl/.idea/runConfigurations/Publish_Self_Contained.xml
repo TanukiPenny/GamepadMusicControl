@@ -1,0 +1,28 @@
+<component name="ProjectRunConfigurationManager">
+  <!--
+    Produces the single self-contained exe in GamepadMusicControl/bin/publish.
+    A shell script rather than a .NET Project configuration: publishing is an MSBuild target, not
+    something a run configuration can launch, and the settings live in the SelfContained profile.
+  -->
+  <configuration default="false" name="Publish Self-Contained" type="ShConfigurationType">
+    <!--
+      The SDK is a per-user install under %USERPROFILE%\.dotnet, while the Desktop Runtime installed
+      itself into C:\Program Files\dotnet and got there first on PATH. That copy has no SDK, so a
+      bare "dotnet publish" fails with "No .NET SDKs were found". Prepending puts the SDK ahead for
+      this process and every MSBuild child it spawns.
+    -->
+    <option name="SCRIPT_TEXT" value="$env:PATH = $env:USERPROFILE + '\.dotnet;' + $env:PATH; dotnet publish GamepadMusicControl/GamepadMusicControl.csproj -p:PublishProfile=SelfContained" />
+    <option name="INDEPENDENT_SCRIPT_PATH" value="true" />
+    <option name="SCRIPT_PATH" value="" />
+    <option name="SCRIPT_OPTIONS" value="" />
+    <option name="INDEPENDENT_SCRIPT_WORKING_DIRECTORY" value="true" />
+    <option name="SCRIPT_WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <option name="INDEPENDENT_INTERPRETER_PATH" value="true" />
+    <option name="INTERPRETER_PATH" value="powershell.exe" />
+    <option name="INTERPRETER_OPTIONS" value="" />
+    <option name="EXECUTE_IN_TERMINAL" value="false" />
+    <option name="EXECUTE_SCRIPT_FILE" value="false" />
+    <envs />
+    <method v="2" />
+  </configuration>
+</component>

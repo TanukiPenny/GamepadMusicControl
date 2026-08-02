@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>WinExe</OutputType>
+        <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+        <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+        <UseWPF>true</UseWPF>
+        <!-- For NotifyIcon: the tray has no WPF equivalent. -->
+        <UseWindowsForms>true</UseWindowsForms>
+        <RootNamespace>GamepadMusicControl</RootNamespace>
+        <AssemblyName>GamepadMusicControl</AssemblyName>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+
+        <!--
+          The one place to bump the build version. Drives AssemblyVersion, FileVersion and
+          InformationalVersion, so it shows up in the exe's Properties > Details dialog.
+        -->
+        <Version>1.0.0</Version>
+    </PropertyGroup>
+
+    <!--
+      UseWindowsForms adds these as global usings, where they collide with WPF over Application,
+      Color and KeyEventArgs. The tray code refers to both namespaces explicitly instead.
+    -->
+    <ItemGroup>
+        <Using Remove="System.Windows.Forms"/>
+        <Using Remove="System.Drawing"/>
+    </ItemGroup>
+
+    <!-- Legacy UWP tile art; kept on disk but not part of the build. -->
+    <ItemGroup>
+        <None Remove="Assets\**"/>
+    </ItemGroup>
+
+    <!-- Same icon again as a resource, so the tray can pick its own best-matching size. -->
+    <ItemGroup>
+        <Resource Include="Assets\app.ico"/>
+    </ItemGroup>
+
+</Project>
