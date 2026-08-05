@@ -23,6 +23,7 @@ internal static class AudioSessions
 {
     private const int Render = 0;
     private const int Multimedia = 1;
+    private const int DeviceStateActive = 1;
     private const uint ClsCtxAll = 23;
     private const int Ok = 0;
 
@@ -48,14 +49,7 @@ internal static class AudioSessions
                 return false;
             }
 
-            var iid = typeof(IAudioSessionManager2).GUID;
-            if (device.Activate(ref iid, ClsCtxAll, IntPtr.Zero, out var activated) != Ok)
-            {
-                return false;
-            }
-
-            var manager = (IAudioSessionManager2)activated;
-            if (manager.GetSessionEnumerator(out var sessions) != Ok || sessions.GetCount(out var count) != Ok)
+            if (SessionsOf(device) is not { } sessions || sessions.GetCount(out var count) != Ok)
             {
                 return false;
             }
@@ -77,6 +71,74 @@ internal static class AudioSessions
             // COM is best-effort here; the system-volume fallback covers us.
             return false;
         }
+    }
+
+    /// <summary>
+    /// Puts every application's mixer slider back to 100%, leaving the master volume and the system
+    /// sounds session alone.
+    /// </summary>
+    /// <remarks>
+    /// Sweeps every active output device rather than just the default one. A headset that has since
+    /// been unplugged is already gone from the list, but an app that was turned down while playing
+    /// to one output can easily still be parked on another.
+    /// </remarks>
+    public static void RestoreAll()
+    {
+        try
+        {
+            var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumerator();
+            if (enumerator.EnumAudioEndpoints(Render, DeviceStateActive, out var devices) != Ok ||
+                devices.GetCount(out var deviceCount) != Ok)
+            {
+                return;
+            }
+
+            for (var i = 0; i < deviceCount; i++)
+            {
+                if (devices.Item(i, out var device) == Ok)
+                {
+                    RestoreDevice(device);
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // Best-effort: nothing here is worth interrupting the user over.
+        }
+    }
+
+    private static void RestoreDevice(IMMDevice device)
+    {
+        if (SessionsOf(device) is not { } sessions || sessions.GetCount(out var count) != Ok)
+        {
+            return;
+        }
+
+        for (var i = 0; i < count; i++)
+        {
+            if (sessions.GetSession(i, out var session) != Ok ||
+                session is not IAudioSessionControl2 control ||
+                control.IsSystemSoundsSession() == Ok ||
+                control is not ISimpleAudioVolume volume)
+            {
+                continue;
+            }
+
+            var context = Guid.Empty;
+            volume.SetMasterVolume(1f, ref context);
+        }
+    }
+
+    private static IAudioSessionEnumerator? SessionsOf(IMMDevice device)
+    {
+        var iid = typeof(IAudioSessionManager2).GUID;
+        if (device.Activate(ref iid, ClsCtxAll, IntPtr.Zero, out var activated) != Ok)
+        {
+            return null;
+        }
+
+        var manager = (IAudioSessionManager2)activated;
+        return manager.GetSessionEnumerator(out var sessions) == Ok ? sessions : null;
     }
 
     private static bool Adjust(IAudioSessionControl session, string identity, float delta)
@@ -133,9 +195,17 @@ internal static class AudioSessions
     [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IMMDeviceEnumerator
     {
-        [PreserveSig] int EnumAudioEndpoints(int dataFlow, int stateMask, out IntPtr devices);
+        [PreserveSig] int EnumAudioEndpoints(int dataFlow, int stateMask, out IMMDeviceCollection devices);
 
         [PreserveSig] int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice device);
+    }
+
+    [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IMMDeviceCollection
+    {
+        [PreserveSig] int GetCount(out int count);
+
+        [PreserveSig] int Item(int index, out IMMDevice device);
     }
 
     [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

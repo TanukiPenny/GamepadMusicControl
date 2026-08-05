@@ -7,7 +7,7 @@
     xmlns:local="clr-namespace:GamepadMusicControl"
     mc:Ignorable="d"
     Title="Gamepad Music Control"
-    Height="580" Width="420"
+    Height="632" Width="420"
     ResizeMode="CanMinimize"
     Background="#1B1B1F"
     PreviewKeyDown="OnPreviewKeyDown">
@@ -134,6 +134,14 @@
             <CheckBox x:Name="CloseToTrayToggle" Content="Close to notification area"
                       Foreground="{StaticResource Foreground}" Margin="0,6,0,0"
                       Checked="OnCloseToTrayChanged" Unchecked="OnCloseToTrayChanged"/>
+            <CheckBox x:Name="DoubleTapToSkipToggle" Content="Double-tap play/pause to skip"
+                      Foreground="{StaticResource Foreground}" Margin="0,6,0,0"
+                      ToolTip="Adds a short delay to play/pause while it waits for a second press."
+                      Checked="OnDoubleTapToSkipChanged" Unchecked="OnDoubleTapToSkipChanged"/>
+            <CheckBox x:Name="RestoreOnSteamVrExitToggle" Content="Reset app volumes when SteamVR closes"
+                      Foreground="{StaticResource Foreground}" Margin="0,6,0,0"
+                      ToolTip="Puts every app's Volume Mixer slider back to 100%."
+                      Checked="OnRestoreOnSteamVrExitChanged" Unchecked="OnRestoreOnSteamVrExitChanged"/>
             <CheckBox x:Name="StartWithWindowsToggle" Content="Start with Windows"
                       Foreground="{StaticResource Foreground}" Margin="0,6,0,0"
                       Checked="OnStartWithWindowsChanged" Unchecked="OnStartWithWindowsChanged"/>

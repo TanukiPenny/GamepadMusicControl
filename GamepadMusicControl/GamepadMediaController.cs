@@ -38,6 +38,10 @@ public sealed class GamepadMediaController : IDisposable
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(16);
     private static readonly TimeSpan RepeatDelay = TimeSpan.FromMilliseconds(150);
 
+    /// How long a play/pause press waits to see whether a second one follows. Long enough to be
+    /// reachable with a thumb, short enough that the delay it adds to a single press stays bearable.
+    private static readonly TimeSpan DoubleTapWindow = TimeSpan.FromMilliseconds(350);
+
     /// Per nudge. Roughly double a tap of the system volume key, which repeats far slower.
     private const float VolumeStep = 0.04f;
 
@@ -46,12 +50,14 @@ public sealed class GamepadMediaController : IDisposable
     private readonly Dictionary<MediaAction, TimeSpan> _repeatAt = [];
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly CancellationTokenSource _cts = new();
+    private readonly Lock _taps = new();
 
     private GlobalSystemMediaTransportControlsSessionManager? _sessions;
     private GlobalSystemMediaTransportControlsSession? _session;
     private Task? _pollLoop;
     private volatile CaptureState? _capture;
     private volatile bool _resyncEdges;
+    private int _pendingTaps;
 
     public GamepadMediaController(IReadOnlyList<InputBinding> bindings) => Bindings = bindings;
 
@@ -60,6 +66,16 @@ public sealed class GamepadMediaController : IDisposable
 
     /// <summary>Suspends action handling without tearing down the poll loop.</summary>
     public bool Enabled { get; set; } = true;
+
+    /// <summary>
+    /// Two quick presses of the play/pause control skip to the next track instead of toggling.
+    /// </summary>
+    /// <remarks>
+    /// A single press cannot be acted on until the window has passed without a second one, so this
+    /// costs <see cref="DoubleTapWindow"/> of latency on every ordinary play/pause — which is why it
+    /// is opt-in rather than always on.
+    /// </remarks>
+    public bool DoubleTapToSkip { get; set; }
 
     public event Action<NowPlaying>? NowPlayingChanged;
     public event Action<IReadOnlyList<string>>? ControllersChanged;
@@ -309,6 +325,62 @@ public sealed class GamepadMediaController : IDisposable
     };
 
     private async Task InvokeAsync(MediaAction action)
+    {
+        // A play/pause that could still turn out to be the first half of a double tap is neither
+        // acted on nor reported until the window closes.
+        if (action == MediaAction.PlayPause && DoubleTapToSkip)
+        {
+            RegisterTap();
+            return;
+        }
+
+        await DispatchAsync(action);
+    }
+
+    /// <summary>
+    /// Opens a double-tap window on the first press and counts the ones that land inside it. The
+    /// wait runs detached: the poll loop awaits <see cref="InvokeAsync"/>, so blocking here would
+    /// stall repeats and every other binding for the length of the window.
+    /// </summary>
+    private void RegisterTap()
+    {
+        lock (_taps)
+        {
+            _pendingTaps++;
+
+            // A window is already open; that task will pick this press up.
+            if (_pendingTaps > 1)
+            {
+                return;
+            }
+        }
+
+        _ = ResolveTapsAsync();
+    }
+
+    private async Task ResolveTapsAsync()
+    {
+        try
+        {
+            await Task.Delay(DoubleTapWindow, _cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // Shutting down; a queued toggle is not worth firing on the way out.
+            return;
+        }
+
+        int taps;
+        lock (_taps)
+        {
+            taps = _pendingTaps;
+            _pendingTaps = 0;
+        }
+
+        await DispatchAsync(taps >= 2 ? MediaAction.Next : MediaAction.PlayPause);
+    }
+
+    private async Task DispatchAsync(MediaAction action)
     {
         ActionTriggered?.Invoke(action);
 

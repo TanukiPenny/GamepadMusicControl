@@ -17,6 +17,7 @@ public partial class MainWindow : Window
     private readonly GamepadMediaController _controller;
     private readonly List<BindingRow> _rows;
     private readonly Forms.NotifyIcon _tray;
+    private readonly SteamVrWatcher _steamVr = new();
 
     private CancellationTokenSource? _capture;
     private bool _isPlaying;
@@ -39,12 +40,17 @@ public partial class MainWindow : Window
         _controller.NowPlayingChanged += OnNowPlayingChanged;
         _controller.ControllersChanged += OnControllersChanged;
         _controller.ActionTriggered += OnActionTriggered;
+        _steamVr.Closed += AudioSessions.RestoreAll;
 
         // Needs the HWND, so it cannot run any earlier than this.
         SourceInitialized += (_, _) =>
             TitleBar.Apply(this, ColorOf(FindResource("Caption")), ColorOf(FindResource("Foreground")));
 
         CloseToTrayToggle.IsChecked = _settings.CloseToTray;
+        RestoreOnSteamVrExitToggle.IsChecked = _settings.RestoreVolumesOnSteamVrExit;
+        _steamVr.Enabled = _settings.RestoreVolumesOnSteamVrExit;
+        DoubleTapToSkipToggle.IsChecked = _settings.DoubleTapToSkip;
+        _controller.DoubleTapToSkip = _settings.DoubleTapToSkip;
         _initializing = false;
         RefreshStartupState();
 
@@ -53,11 +59,17 @@ public partial class MainWindow : Window
 
         // Raw Input needs a window handle to deliver WM_INPUT to; it never needs focus.
         Loaded += async (_, _) => await _controller.StartAsync(new WindowInteropHelper(this).Handle);
+
+        // Runs whether or not the setting is on, so that ticking the box mid-session starts from an
+        // accurate picture of whether SteamVR is up.
+        Loaded += (_, _) => _steamVr.Start();
+
         Closing += OnClosing;
         Closed += (_, _) =>
         {
             CancelCapture();
             _controller.Dispose();
+            _steamVr.Dispose();
             _tray.Dispose();
         };
 
@@ -145,6 +157,30 @@ public partial class MainWindow : Window
         }
 
         _settings.CloseToTray = CloseToTrayToggle.IsChecked == true;
+        _settings.Save();
+    }
+
+    private void OnDoubleTapToSkipChanged(object sender, RoutedEventArgs e)
+    {
+        if (_initializing)
+        {
+            return;
+        }
+
+        _settings.DoubleTapToSkip = DoubleTapToSkipToggle.IsChecked == true;
+        _controller.DoubleTapToSkip = _settings.DoubleTapToSkip;
+        _settings.Save();
+    }
+
+    private void OnRestoreOnSteamVrExitChanged(object sender, RoutedEventArgs e)
+    {
+        if (_initializing)
+        {
+            return;
+        }
+
+        _settings.RestoreVolumesOnSteamVrExit = RestoreOnSteamVrExitToggle.IsChecked == true;
+        _steamVr.Enabled = _settings.RestoreVolumesOnSteamVrExit;
         _settings.Save();
     }
 

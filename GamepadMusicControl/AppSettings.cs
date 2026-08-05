@@ -20,6 +20,12 @@ public sealed class AppSettings
     /// <summary>Closing the window hides it to the notification area instead of exiting.</summary>
     public bool CloseToTray { get; set; }
 
+    /// <summary>Puts every app's mixer slider back to 100% once SteamVR shuts down.</summary>
+    public bool RestoreVolumesOnSteamVrExit { get; set; }
+
+    /// <summary>Two quick presses of the play/pause control skip to the next track.</summary>
+    public bool DoubleTapToSkip { get; set; }
+
     public static AppSettings Load()
     {
         try
